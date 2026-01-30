@@ -3,8 +3,12 @@
   "description": "通过AI驱动的安全检查，批量查找和替换您的文档。",
   "createBatchEdit": "创建批量编辑",
   "createBatchEditDescription": "选择一个文件夹，指定要查找和替换的内容，然后运行操作。",
-  "searchingInFolder": "搜索文件夹: ",
-  "folderName": "我的文档",
+  "folderLabel": "文件夹",
+  "selectFolderPlaceholder": "请选择要搜索的文件夹",
+  "folders": {
+    "projectAlpha": "阿尔法项目",
+    "general": "通用文档"
+  },
   "findLabel": "查找",
   "findPlaceholder": "例如: '团队'",
   "replaceLabel": "替换为",
@@ -28,30 +32,35 @@
       "id": "1",
       "name": "项目提案.docx",
       "type": "word",
+      "folder": "projectAlpha",
       "content": "该项目将由市场营销团队管理。我们的团队致力于超越期望，作为一个有凝聚力的单位工作。该团队的成功至关重要。"
     },
     {
       "id": "2",
       "name": "第三季度预算.xlsx",
       "type": "excel",
+      "folder": "projectAlpha",
       "content": "该团队的市场营销开支目前超出预算。执行团队已要求对本季度所有团队支出进行全面审查。"
     },
     {
       "id": "3",
       "name": "团队角色.docx",
       "type": "word",
+      "folder": "projectAlpha",
       "content": "每个团队成员都有明确的角色。“蓝队”将处理客户关系，而“红队”将专注于开发。这是一个优秀的团队。"
     },
     {
       "id": "4",
       "name": "竞争对手分析.xlsx",
       "type": "excel",
+      "folder": "general",
       "content": "我们的销售团队表现优于竞争对手。然而，市场营销团队正面临挑战，需要重组。这不是一个团队的努力。"
     },
     {
       "id": "5",
       "name": "入职手册.docx",
       "type": "word",
+      "folder": "general",
       "content": "欢迎加入团队！我们很高兴您能加入我们的团队。公司由几个团队单位组成。"
     }
   ],
@@ -61,3 +70,5 @@
     "zh": "中文"
   }
 }
+
+    

@@ -3,6 +3,7 @@ export type MockFile = {
   name: string;
   type: "word" | "excel";
   content: string;
+  folder: string;
 };
 
 export type MatchResult = {
@@ -14,3 +15,5 @@ export type MatchResult = {
   reason?: string;
   confirmed: boolean;
 };
+
+    

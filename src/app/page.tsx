@@ -36,6 +36,13 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,6 +53,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const FormSchema = z.object({
+  folder: z.string({ required_error: "Please select a folder." }),
   search: z.string().min(1, "Search term cannot be empty."),
   replace: z.string(),
 });
@@ -58,14 +66,27 @@ export default function Home() {
   const [searchInitiated, setSearchInitiated] = React.useState(false);
   const { toast } = useToast();
   const { t, tMockFiles, language } = useLanguage();
+  
+  const mockFiles = tMockFiles();
+  const folders = [...new Set(mockFiles.map(f => f.folder))];
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       search: "",
       replace: "",
+      folder: folders.length > 0 ? folders[0] : "",
     },
   });
+
+  React.useEffect(() => {
+    const currentMockFiles = tMockFiles();
+    const currentFolders = [...new Set(currentMockFiles.map(f => f.folder))];
+    if (currentFolders.length > 0) {
+      form.setValue('folder', currentFolders[0]);
+    }
+  }, [language, tMockFiles, form]);
+
 
   const getContextSnippet = (content: string, index: number, length: number) => {
     const start = Math.max(0, index - 30);
@@ -78,13 +99,13 @@ export default function Home() {
     setSearchInitiated(true);
     setResults([]);
 
-    const { search, replace } = data;
+    const { search, replace, folder } = data;
     const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     let allMatches: Omit<MatchResult, "needsConfirmation" | "reason" | "confirmed">[] = [];
 
-    const mockFiles = tMockFiles();
+    const filesToSearch = mockFiles.filter((file) => file.folder === folder);
 
-    mockFiles.forEach((file) => {
+    filesToSearch.forEach((file) => {
       let match;
       while ((match = searchRegex.exec(file.content)) !== null) {
         allMatches.push({
@@ -147,7 +168,7 @@ export default function Home() {
   };
   
   const handleApplyChanges = () => {
-    const modifiedFilesCount = new Set(results.map(r => r.file.id)).size;
+    const modifiedFilesCount = new Set(results.filter(r => r.confirmed).map(r => r.file.id)).size;
     toast({
         title: t('successTitle'),
         description: t('successDescription', { count: modifiedFilesCount }),
@@ -191,13 +212,33 @@ export default function Home() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleBatchProcess)}>
               <CardContent className="space-y-6">
-                <div className="p-4 rounded-lg border bg-card- Lflex items-center space-x-3 text-sm text-muted-foreground">
-                  <Folder className="h-5 w-5 text-primary" />
-                  <span>
-                    {t('searchingInFolder')}
-                    <span className="font-medium text-foreground">{t('folderName')}</span>
-                  </span>
-                </div>
+                <FormField
+                  control={form.control}
+                  name="folder"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center">
+                        <Folder className="h-4 w-4 mr-2" />
+                        {t('folderLabel')}
+                      </FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder={t('selectFolderPlaceholder')} />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {folders.map((folder) => (
+                            <SelectItem key={folder} value={folder}>
+                              {t(`folders.${folder}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                   <FormField
@@ -380,3 +421,5 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
     </motion.div>
   );
 }
+
+    
