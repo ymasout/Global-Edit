@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 
-import type { MatchResult, MockFile } from "@/app/types";
+import type { MatchResult } from "@/app/types";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -45,10 +45,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { intelligentConfirmationTool, type ConfirmationItem } from "@/ai/flows/intelligent-confirmation-tool";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -100,65 +98,29 @@ export default function Home() {
     setSearchInitiated(true);
     setResults([]);
 
-    const { search, replace, folder } = data;
+    const { search, folder } = data;
     const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    let allMatches: Omit<MatchResult, "needsConfirmation" | "reason" | "confirmed">[] = [];
-
+    
     const filesToSearch = mockFiles.filter((file) => file.folder === folder);
+
+    const allResults: MatchResult[] = [];
 
     filesToSearch.forEach((file) => {
       let match;
       while ((match = searchRegex.exec(file.content)) !== null) {
-        allMatches.push({
+        allResults.push({
           id: `${file.id}-${match.index}`,
           file,
           matchIndex: match.index,
           originalSnippet: getContextSnippet(file.content, match.index, search.length),
+          needsConfirmation: true, 
+          reason: undefined,
+          confirmed: false,
         });
       }
     });
 
-    if (allMatches.length > 0) {
-      try {
-        const itemsToConfirm: ConfirmationItem[] = allMatches.map((match) => ({
-          id: match.id,
-          originalText: match.file.content.substring(
-            match.matchIndex,
-            match.matchIndex + search.length
-          ),
-          searchText: search,
-          replacementText: replace,
-          documentContext: match.originalSnippet,
-        }));
-
-        const aiResponse = await intelligentConfirmationTool({ items: itemsToConfirm });
-        
-        const aiResultsMap = new Map(aiResponse.results.map((r) => [r.id, r]));
-
-        const processedResults: MatchResult[] = allMatches.map((match) => {
-          const aiResult = aiResultsMap.get(match.id);
-          const needsConfirmation = aiResult?.needsConfirmation ?? false;
-          return {
-            ...match,
-            needsConfirmation: needsConfirmation,
-            reason: aiResult?.reason,
-            confirmed: !needsConfirmation,
-          };
-        });
-        setResults(processedResults);
-      } catch (error) {
-        console.error("AI confirmation tool failed:", error);
-        // Fallback for AI failure: mark all as not needing confirmation
-        const processedResults: MatchResult[] = allMatches.map((match) => ({
-          ...match,
-          needsConfirmation: false,
-          reason: "AI check failed, proceeding without confirmation.",
-          confirmed: true,
-        }));
-        setResults(processedResults);
-      }
-    }
-
+    setResults(allResults);
     setIsLoading(false);
   };
   
@@ -182,15 +144,12 @@ export default function Home() {
 
   const handleToggleAllConfirmations = (checked: boolean) => {
     setResults(prevResults =>
-      prevResults.map(r =>
-        r.needsConfirmation ? { ...r, confirmed: checked } : r
-      )
+      prevResults.map(r => ({ ...r, confirmed: checked }))
     );
   };
 
   const confirmedCount = results.filter(r => r.confirmed).length;
-  const needsConfirmationCount = results.filter(r => r.needsConfirmation).length;
-  const allNeedingConfirmationsSelected = needsConfirmationCount > 0 && results.filter(r => r.needsConfirmation).every(r => r.confirmed);
+  const allChangesSelected = results.length > 0 && results.every(r => r.confirmed);
   
   React.useEffect(() => {
     document.documentElement.lang = language;
@@ -344,18 +303,18 @@ export default function Home() {
                     </CardContent>
                     {!isLoading && results.length > 0 && (
                         <CardFooter className="flex-col sm:flex-row items-center gap-4">
-                            {needsConfirmationCount > 0 && (
+                            {results.length > 0 && (
                                 <div className="flex items-center space-x-2 mr-auto">
                                   <Checkbox
                                     id="select-all-confirmations"
-                                    checked={allNeedingConfirmationsSelected}
+                                    checked={allChangesSelected}
                                     onCheckedChange={(checked) => handleToggleAllConfirmations(checked as boolean)}
                                   />
                                   <label
                                     htmlFor="select-all-confirmations"
                                     className="text-sm text-muted-foreground"
                                   >
-                                    {t('changesNeedConfirmation', { count: needsConfirmationCount })}
+                                    {t('confirmAllChanges', { count: results.length })}
                                   </label>
                                 </div>
                             )}
@@ -396,16 +355,8 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.3 }}
-      className={cn("border rounded-lg overflow-hidden", result.needsConfirmation && !result.confirmed ? "border-destructive/50" : "border")}
+      className="border rounded-lg overflow-hidden"
     >
-      {result.needsConfirmation && (
-          <Alert variant="destructive" className="rounded-b-none border-x-0 border-t-0">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>{t('aiConfirmationNeeded')}</AlertTitle>
-            <AlertDescription>{result.reason}</AlertDescription>
-          </Alert>
-        )}
-
       <div className="p-4 space-y-3">
         <div className="flex items-center space-x-3">
           <Icon className="h-6 w-6 text-primary flex-shrink-0" />
@@ -422,21 +373,19 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
             <span className="bg-green-100 text-green-800 px-2 py-1 rounded-r-md">{formValues.replace || '""'}</span>
         </div>
 
-        {result.needsConfirmation && (
-          <div className="flex items-center space-x-2 pt-2">
-            <Checkbox
-              id={`confirm-${result.id}`}
-              checked={result.confirmed}
-              onCheckedChange={(checked) => onConfirmChange(result.id, checked as boolean)}
-            />
-            <label
-              htmlFor={`confirm-${result.id}`}
-              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-            >
-              {t('reviewConfirmation')}
-            </label>
-          </div>
-        )}
+        <div className="flex items-center space-x-2 pt-2">
+          <Checkbox
+            id={`confirm-${result.id}`}
+            checked={result.confirmed}
+            onCheckedChange={(checked) => onConfirmChange(result.id, checked as boolean)}
+          />
+          <label
+            htmlFor={`confirm-${result.id}`}
+            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+          >
+            {t('reviewConfirmation')}
+          </label>
+        </div>
       </div>
     </motion.div>
   );
