@@ -1,3 +1,360 @@
+"use client";
+
+import * as React from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertCircle,
+  Check,
+  ChevronRight,
+  FileSpreadsheet,
+  FileText,
+  Folder,
+  Loader2,
+  Replace,
+  Search,
+} from "lucide-react";
+
+import type { MatchResult, MockFile } from "@/app/types";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useToast } from "@/hooks/use-toast";
+import { intelligentConfirmationTool } from "@/ai/flows/intelligent-confirmation-tool";
+import { mockFiles } from "@/lib/data";
+import { cn } from "@/lib/utils";
+
+const FormSchema = z.object({
+  search: z.string().min(1, "Search term cannot be empty."),
+  replace: z.string(),
+});
+
+type FormValues = z.infer<typeof FormSchema>;
+
 export default function Home() {
-  return <></>;
+  const [results, setResults] = React.useState<MatchResult[]>([]);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [searchInitiated, setSearchInitiated] = React.useState(false);
+  const { toast } = useToast();
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(FormSchema),
+    defaultValues: {
+      search: "",
+      replace: "",
+    },
+  });
+
+  const getContextSnippet = (content: string, index: number, length: number) => {
+    const start = Math.max(0, index - 30);
+    const end = Math.min(content.length, index + length + 30);
+    return content.substring(start, end);
+  };
+
+  const handleBatchProcess = async (data: FormValues) => {
+    setIsLoading(true);
+    setSearchInitiated(true);
+    setResults([]);
+
+    const { search, replace } = data;
+    const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    let allMatches: Omit<MatchResult, "needsConfirmation" | "reason" | "confirmed">[] = [];
+
+    mockFiles.forEach((file) => {
+      let match;
+      while ((match = searchRegex.exec(file.content)) !== null) {
+        allMatches.push({
+          id: `${file.id}-${match.index}`,
+          file,
+          matchIndex: match.index,
+          originalSnippet: getContextSnippet(file.content, match.index, search.length),
+        });
+      }
+    });
+
+    const processedResults: MatchResult[] = await Promise.all(
+      allMatches.map(async (match) => {
+        try {
+          const aiResponse = await intelligentConfirmationTool({
+            originalText: match.file.content.substring(
+              match.matchIndex,
+              match.matchIndex + search.length
+            ),
+            searchText: search,
+            replacementText: replace,
+            documentContext: match.originalSnippet,
+          });
+
+          return {
+            ...match,
+            needsConfirmation: aiResponse.needsConfirmation,
+            reason: aiResponse.reason,
+            confirmed: !aiResponse.needsConfirmation,
+          };
+        } catch (error) {
+          console.error("AI confirmation tool failed:", error);
+          return {
+            ...match,
+            needsConfirmation: false,
+            reason: "AI check failed, proceeding without confirmation.",
+            confirmed: true,
+          };
+        }
+      })
+    );
+
+    setResults(processedResults);
+    setIsLoading(false);
+  };
+  
+  const handleConfirmationChange = (resultId: string, checked: boolean) => {
+    setResults((prevResults) =>
+      prevResults.map((r) => (r.id === resultId ? { ...r, confirmed: checked } : r))
+    );
+  };
+  
+  const handleApplyChanges = () => {
+    const modifiedFilesCount = new Set(results.map(r => r.file.id)).size;
+    toast({
+        title: "Success!",
+        description: `Batch edit complete. ${modifiedFilesCount} files were modified.`,
+        action: <div className="p-2 rounded-full bg-green-500"><Check className="text-white h-4 w-4"/></div>
+    });
+    setResults([]);
+    setSearchInitiated(false);
+    form.reset();
+  }
+
+  const allConfirmed = results.every((r) => r.confirmed);
+  const needsConfirmationCount = results.filter(r => r.needsConfirmation && !r.confirmed).length;
+
+  return (
+    <main className="min-h-screen w-full bg-background flex items-start justify-center p-4 sm:p-6 lg:p-8">
+      <div className="w-full max-w-4xl mx-auto">
+        <header className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-primary tracking-tight">
+            Global Edit
+          </h1>
+          <p className="mt-2 text-lg text-muted-foreground">
+            Batch find and replace in your documents with AI-powered safety checks.
+          </p>
+        </header>
+
+        <Card className="w-full shadow-lg">
+          <CardHeader>
+            <CardTitle>Create Batch Edit</CardTitle>
+            <CardDescription>
+              Select a folder, specify what to find and replace, and run the operation.
+            </CardDescription>
+          </CardHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleBatchProcess)}>
+              <CardContent className="space-y-6">
+                <div className="p-4 rounded-lg border bg-card- Lflex items-center space-x-3 text-sm text-muted-foreground">
+                  <Folder className="h-5 w-5 text-primary" />
+                  <span>
+                    Searching in folder:{" "}
+                    <span className="font-medium text-foreground">My Documents</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                  <FormField
+                    control={form.control}
+                    name="search"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center">
+                          <Search className="h-4 w-4 mr-2" />
+                          Find
+                        </FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., 'team'" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="replace"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center">
+                          <Replace className="h-4 w-4 mr-2" />
+                          Replace with
+                        </FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., 'group'" {...field} />
+                        </FormControl>
+                         <FormDescription>
+                          Leave empty to delete the search term.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" disabled={isLoading} className="w-full md:w-auto ml-auto">
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    "Start Batch Edit"
+                  )}
+                </Button>
+              </CardFooter>
+            </form>
+          </Form>
+        </Card>
+
+        <AnimatePresence>
+        {searchInitiated && (
+            <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.5 }}
+                className="mt-8"
+            >
+                <Card className="shadow-lg">
+                    <CardHeader>
+                        <CardTitle>Review Changes</CardTitle>
+                        <CardDescription>
+                            {isLoading ? "Analyzing files and checking for unintended changes..." : 
+                            results.length > 0 ? `Found ${results.length} potential changes. Please review and confirm.` : 'No matches found for your search term.'}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading ? (
+                            <div className="space-y-4">
+                                {[...Array(3)].map((_, i) => (
+                                    <div key={i} className="flex items-center space-x-4 p-4 border rounded-lg">
+                                        <div className="bg-muted rounded-full p-3 animate-pulse"><FileText className="h-6 w-6 text-transparent"/></div>
+                                        <div className="space-y-2 flex-1">
+                                            <div className="h-4 bg-muted rounded w-1/3 animate-pulse"></div>
+                                            <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-2">
+                                {results.map((result) => (
+                                    <ResultItem key={result.id} result={result} formValues={form.getValues()} onConfirmChange={handleConfirmationChange} />
+                                ))}
+                            </div>
+                        )}
+                    </CardContent>
+                    {!isLoading && results.length > 0 && (
+                        <CardFooter className="flex-col sm:flex-row items-center gap-4">
+                            {needsConfirmationCount > 0 && (
+                                <p className="text-sm text-muted-foreground animate-pulse">
+                                    {needsConfirmationCount} changes require confirmation.
+                                </p>
+                            )}
+                            <Button onClick={handleApplyChanges} disabled={!allConfirmed} className="w-full sm:w-auto ml-auto">
+                                {allConfirmed ? 'Apply All Changes' : 'Confirm all changes to proceed'}
+                            </Button>
+                        </CardFooter>
+                    )}
+                </Card>
+            </motion.div>
+        )}
+        </AnimatePresence>
+      </div>
+    </main>
+  );
+}
+
+
+function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResult; formValues: FormValues; onConfirmChange: (id: string, checked: boolean) => void; }) {
+  const Icon = result.file.type === 'word' ? FileText : FileSpreadsheet;
+  const highlightRegex = new RegExp(`(${formValues.search})`, 'gi');
+
+  const highlightedSnippet = result.originalSnippet.split(highlightRegex).map((part, index) => 
+    highlightRegex.test(part) ? (
+      <span key={index} className="bg-yellow-200 text-yellow-800 rounded px-1">
+        {part}
+      </span>
+    ) : (
+      part
+    )
+  );
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      transition={{ duration: 0.3 }}
+      className={cn("border rounded-lg overflow-hidden", result.needsConfirmation && !result.confirmed ? "border-destructive/50" : "border")}
+    >
+      {result.needsConfirmation && (
+          <Alert variant="destructive" className="rounded-b-none border-x-0 border-t-0">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>AI Confirmation Required</AlertTitle>
+            <AlertDescription>{result.reason}</AlertDescription>
+          </Alert>
+        )}
+
+      <div className="p-4 space-y-3">
+        <div className="flex items-center space-x-3">
+          <Icon className="h-6 w-6 text-primary flex-shrink-0" />
+          <span className="font-medium text-foreground truncate">{result.file.name}</span>
+        </div>
+        
+        <div className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-md font-mono leading-relaxed">
+          ...{highlightedSnippet}...
+        </div>
+
+        <div className="flex items-center text-sm">
+            <span className="bg-red-100 text-red-800 px-2 py-1 rounded-l-md line-through">{formValues.search}</span>
+            <ChevronRight className="h-5 w-5 bg-muted text-muted-foreground"/>
+            <span className="bg-green-100 text-green-800 px-2 py-1 rounded-r-md">{formValues.replace || '""'}</span>
+        </div>
+
+        {result.needsConfirmation && (
+          <div className="flex items-center space-x-2 pt-2">
+            <Checkbox
+              id={`confirm-${result.id}`}
+              checked={result.confirmed}
+              onCheckedChange={(checked) => onConfirmChange(result.id, checked as boolean)}
+            />
+            <label
+              htmlFor={`confirm-${result.id}`}
+              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+            >
+              I have reviewed this change and wish to proceed.
+            </label>
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
 }
