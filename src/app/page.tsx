@@ -41,8 +41,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { intelligentConfirmationTool } from "@/ai/flows/intelligent-confirmation-tool";
-import { mockFiles } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/context/LanguageContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const FormSchema = z.object({
   search: z.string().min(1, "Search term cannot be empty."),
@@ -56,6 +57,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = React.useState(false);
   const [searchInitiated, setSearchInitiated] = React.useState(false);
   const { toast } = useToast();
+  const { t, tMockFiles, language } = useLanguage();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
@@ -79,6 +81,8 @@ export default function Home() {
     const { search, replace } = data;
     const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     let allMatches: Omit<MatchResult, "needsConfirmation" | "reason" | "confirmed">[] = [];
+
+    const mockFiles = tMockFiles();
 
     mockFiles.forEach((file) => {
       let match;
@@ -136,8 +140,8 @@ export default function Home() {
   const handleApplyChanges = () => {
     const modifiedFilesCount = new Set(results.map(r => r.file.id)).size;
     toast({
-        title: "Success!",
-        description: `Batch edit complete. ${modifiedFilesCount} files have been modified.`,
+        title: t('successTitle'),
+        description: t('successDescription', { count: modifiedFilesCount }),
         action: <div className="p-2 rounded-full bg-green-500"><Check className="text-white h-4 w-4"/></div>
     });
     setResults([]);
@@ -147,24 +151,32 @@ export default function Home() {
 
   const allConfirmed = results.every((r) => r.confirmed);
   const needsConfirmationCount = results.filter(r => r.needsConfirmation && !r.confirmed).length;
+  
+  React.useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
 
   return (
     <main className="min-h-screen w-full bg-background flex items-start justify-center p-4 sm:p-6 lg:p-8">
       <div className="w-full max-w-4xl mx-auto">
-        <header className="text-center mb-8">
+        <header className="text-center mb-8 relative">
           <h1 className="text-4xl font-bold text-primary tracking-tight">
-            Global Edit
+            {t('title')}
           </h1>
           <p className="mt-2 text-lg text-muted-foreground">
-            Batch find and replace in your documents with AI-powered safety checks.
+            {t('description')}
           </p>
+          <div className="absolute top-0 right-0">
+            <LanguageSwitcher />
+          </div>
         </header>
 
         <Card className="w-full shadow-lg">
           <CardHeader>
-            <CardTitle>Create Batch Edit</CardTitle>
+            <CardTitle>{t('createBatchEdit')}</CardTitle>
             <CardDescription>
-              Select a folder, specify what to find and replace, and run the operation.
+              {t('createBatchEditDescription')}
             </CardDescription>
           </CardHeader>
           <Form {...form}>
@@ -173,8 +185,8 @@ export default function Home() {
                 <div className="p-4 rounded-lg border bg-card- Lflex items-center space-x-3 text-sm text-muted-foreground">
                   <Folder className="h-5 w-5 text-primary" />
                   <span>
-                    Searching in folder:{" "}
-                    <span className="font-medium text-foreground">My Documents</span>
+                    {t('searchingInFolder')}
+                    <span className="font-medium text-foreground">{t('folderName')}</span>
                   </span>
                 </div>
 
@@ -186,10 +198,10 @@ export default function Home() {
                       <FormItem>
                         <FormLabel className="flex items-center">
                           <Search className="h-4 w-4 mr-2" />
-                          Find
+                          {t('findLabel')}
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., 'team'" {...field} />
+                          <Input placeholder={t('findPlaceholder')} {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -202,13 +214,13 @@ export default function Home() {
                       <FormItem>
                         <FormLabel className="flex items-center">
                           <Replace className="h-4 w-4 mr-2" />
-                          Replace with
+                          {t('replaceLabel')}
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., 'group'" {...field} />
+                          <Input placeholder={t('replacePlaceholder')} {...field} />
                         </FormControl>
                          <FormDescription>
-                          Leave empty to delete the search term.
+                          {t('replaceDescription')}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -221,10 +233,10 @@ export default function Home() {
                   {isLoading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Processing...
+                      {t('processing')}
                     </>
                   ) : (
-                    "Start Batch Edit"
+                    t('startBatchEdit')
                   )}
                 </Button>
               </CardFooter>
@@ -243,10 +255,10 @@ export default function Home() {
             >
                 <Card className="shadow-lg">
                     <CardHeader>
-                        <CardTitle>Review Changes</CardTitle>
+                        <CardTitle>{t('reviewChanges')}</CardTitle>
                         <CardDescription>
-                            {isLoading ? "Analyzing files and checking for unintended changes..." : 
-                            results.length > 0 ? `Found ${results.length} potential changes. Please review and confirm.` : 'No results found matching your search term.'}
+                            {isLoading ? t('analyzing') : 
+                            results.length > 0 ? t('foundChanges', { count: results.length }) : t('noResults')}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -274,11 +286,11 @@ export default function Home() {
                         <CardFooter className="flex-col sm:flex-row items-center gap-4">
                             {needsConfirmationCount > 0 && (
                                 <p className="text-sm text-muted-foreground animate-pulse">
-                                    {needsConfirmationCount} changes require confirmation.
+                                    {t('changesNeedConfirmation', { count: needsConfirmationCount })}
                                 </p>
                             )}
                             <Button onClick={handleApplyChanges} disabled={!allConfirmed} className="w-full sm:w-auto ml-auto">
-                                {allConfirmed ? 'Apply All Changes' : 'Please confirm all changes to proceed'}
+                                {allConfirmed ? t('applyChanges') : t('confirmAllPrompt')}
                             </Button>
                         </CardFooter>
                     )}
@@ -295,6 +307,7 @@ export default function Home() {
 function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResult; formValues: FormValues; onConfirmChange: (id: string, checked: boolean) => void; }) {
   const Icon = result.file.type === 'word' ? FileText : FileSpreadsheet;
   const highlightRegex = new RegExp(`(${formValues.search})`, 'gi');
+  const { t } = useLanguage();
 
   const highlightedSnippet = result.originalSnippet.split(highlightRegex).map((part, index) => 
     highlightRegex.test(part) ? (
@@ -318,7 +331,7 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
       {result.needsConfirmation && (
           <Alert variant="destructive" className="rounded-b-none border-x-0 border-t-0">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle>AI Confirmation Needed</AlertTitle>
+            <AlertTitle>{t('aiConfirmationNeeded')}</AlertTitle>
             <AlertDescription>{result.reason}</AlertDescription>
           </Alert>
         )}
@@ -350,7 +363,7 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
               htmlFor={`confirm-${result.id}`}
               className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
-              I have reviewed this change and wish to proceed.
+              {t('reviewConfirmation')}
             </label>
           </div>
         )}

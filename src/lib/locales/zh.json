@@ -1,0 +1,63 @@
+{
+  "title": "全局编辑",
+  "description": "通过AI驱动的安全检查，批量查找和替换您的文档。",
+  "createBatchEdit": "创建批量编辑",
+  "createBatchEditDescription": "选择一个文件夹，指定要查找和替换的内容，然后运行操作。",
+  "searchingInFolder": "搜索文件夹: ",
+  "folderName": "我的文档",
+  "findLabel": "查找",
+  "findPlaceholder": "例如: '团队'",
+  "replaceLabel": "替换为",
+  "replacePlaceholder": "例如: '小组'",
+  "replaceDescription": "留空以删除搜索词。",
+  "startBatchEdit": "开始批量编辑",
+  "processing": "处理中...",
+  "reviewChanges": "审查变更",
+  "analyzing": "正在分析文件并检查意外更改...",
+  "foundChanges": "发现 {count} 个潜在的变更。请审查并确认。",
+  "noResults": "未找到与您的搜索词匹配的结果。",
+  "aiConfirmationNeeded": "需要AI确认",
+  "changesNeedConfirmation": "{count} 个变更需要确认。",
+  "applyChanges": "应用所有变更",
+  "confirmAllPrompt": "请确认所有变更以继续",
+  "reviewConfirmation": "我已审查此变更并希望继续。",
+  "successTitle": "成功！",
+  "successDescription": "批量编辑完成。{count} 个文件已被修改。",
+  "mockFiles": [
+    {
+      "id": "1",
+      "name": "项目提案.docx",
+      "type": "word",
+      "content": "该项目将由市场营销团队管理。我们的团队致力于超越期望，作为一个有凝聚力的单位工作。该团队的成功至关重要。"
+    },
+    {
+      "id": "2",
+      "name": "第三季度预算.xlsx",
+      "type": "excel",
+      "content": "该团队的市场营销开支目前超出预算。执行团队已要求对本季度所有团队支出进行全面审查。"
+    },
+    {
+      "id": "3",
+      "name": "团队角色.docx",
+      "type": "word",
+      "content": "每个团队成员都有明确的角色。“蓝队”将处理客户关系，而“红队”将专注于开发。这是一个优秀的团队。"
+    },
+    {
+      "id": "4",
+      "name": "竞争对手分析.xlsx",
+      "type": "excel",
+      "content": "我们的销售团队表现优于竞争对手。然而，市场营销团队正面临挑战，需要重组。这不是一个团队的努力。"
+    },
+    {
+      "id": "5",
+      "name": "入职手册.docx",
+      "type": "word",
+      "content": "欢迎加入团队！我们很高兴您能加入我们的团队。公司由几个团队单位组成。"
+    }
+  ],
+  "langSwitcher": {
+    "label": "语言",
+    "en": "English",
+    "zh": "中文"
+  }
+}
