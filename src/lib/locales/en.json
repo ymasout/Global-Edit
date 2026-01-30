@@ -16,7 +16,7 @@
   "analyzing": "Analyzing files and checking for unintended changes...",
   "foundChanges": "Found {count} potential changes. Please review and confirm.",
   "noResults": "No results found matching your search term.",
-  "aiConfirmationNeeded": "AI Confirmation Needed",
+  "aiConfirmationNeeded": "AI Suggests Confirmation",
   "changesNeedConfirmation": "{count} changes require confirmation.",
   "applyChanges": "Apply Changes",
   "applyNChanges": "Apply {count} change(s)",
