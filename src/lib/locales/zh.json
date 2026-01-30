@@ -5,10 +5,6 @@
   "createBatchEditDescription": "选择一个文件夹，指定要查找和替换的内容，然后运行操作。",
   "folderLabel": "文件夹",
   "selectFolderPlaceholder": "请选择要搜索的文件夹",
-  "folders": {
-    "projectAlpha": "阿尔法项目",
-    "general": "通用文档"
-  },
   "findLabel": "查找",
   "findPlaceholder": "例如: '团队'",
   "replaceLabel": "替换为",
@@ -22,8 +18,8 @@
   "noResults": "未找到与您的搜索词匹配的结果。",
   "aiConfirmationNeeded": "需要AI确认",
   "changesNeedConfirmation": "{count} 个变更需要确认。",
-  "applyChanges": "应用所有变更",
-  "confirmAllPrompt": "请确认所有变更以继续",
+  "applyChanges": "应用变更",
+  "applyNChanges": "应用 {count} 项变更",
   "reviewConfirmation": "我已审查此变更并希望继续。",
   "successTitle": "成功！",
   "successDescription": "批量编辑完成。{count} 个文件已被修改。",
@@ -70,5 +66,3 @@
     "zh": "中文"
   }
 }
-
-    

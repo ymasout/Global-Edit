@@ -15,6 +15,7 @@ import {
   Loader2,
   Replace,
   Search,
+  X,
 } from "lucide-react";
 
 import type { MatchResult, MockFile } from "@/app/types";
@@ -179,8 +180,17 @@ export default function Home() {
     form.reset();
   }
 
-  const allConfirmed = results.every((r) => r.confirmed);
-  const needsConfirmationCount = results.filter(r => r.needsConfirmation && !r.confirmed).length;
+  const handleToggleAllConfirmations = (checked: boolean) => {
+    setResults(prevResults =>
+      prevResults.map(r =>
+        r.needsConfirmation ? { ...r, confirmed: checked } : r
+      )
+    );
+  };
+
+  const confirmedCount = results.filter(r => r.confirmed).length;
+  const needsConfirmationCount = results.filter(r => r.needsConfirmation).length;
+  const allNeedingConfirmationsSelected = needsConfirmationCount > 0 && results.filter(r => r.needsConfirmation).every(r => r.confirmed);
   
   React.useEffect(() => {
     document.documentElement.lang = language;
@@ -230,7 +240,7 @@ export default function Home() {
                         <SelectContent>
                           {folders.map((folder) => (
                             <SelectItem key={folder} value={folder}>
-                              {t(`folders.${folder}`)}
+                              {folder}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -335,12 +345,22 @@ export default function Home() {
                     {!isLoading && results.length > 0 && (
                         <CardFooter className="flex-col sm:flex-row items-center gap-4">
                             {needsConfirmationCount > 0 && (
-                                <p className="text-sm text-muted-foreground animate-pulse">
+                                <div className="flex items-center space-x-2 mr-auto">
+                                  <Checkbox
+                                    id="select-all-confirmations"
+                                    checked={allNeedingConfirmationsSelected}
+                                    onCheckedChange={(checked) => handleToggleAllConfirmations(checked as boolean)}
+                                  />
+                                  <label
+                                    htmlFor="select-all-confirmations"
+                                    className="text-sm text-muted-foreground"
+                                  >
                                     {t('changesNeedConfirmation', { count: needsConfirmationCount })}
-                                </p>
+                                  </label>
+                                </div>
                             )}
-                            <Button onClick={handleApplyChanges} disabled={!allConfirmed} className="w-full sm:w-auto ml-auto">
-                                {allConfirmed ? t('applyChanges') : t('confirmAllPrompt')}
+                            <Button onClick={handleApplyChanges} disabled={confirmedCount === 0} className="w-full sm:w-auto">
+                                {confirmedCount > 0 ? t('applyNChanges', { count: confirmedCount }) : t('applyChanges')}
                             </Button>
                         </CardFooter>
                     )}
@@ -421,5 +441,3 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
     </motion.div>
   );
 }
-
-    

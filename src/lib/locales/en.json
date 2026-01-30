@@ -5,10 +5,6 @@
   "createBatchEditDescription": "Select a folder, specify what to find and replace, and run the operation.",
   "folderLabel": "Folder",
   "selectFolderPlaceholder": "Select a folder to search in",
-  "folders": {
-    "projectAlpha": "Project Alpha",
-    "general": "General Documents"
-  },
   "findLabel": "Find",
   "findPlaceholder": "e.g., 'team'",
   "replaceLabel": "Replace with",
@@ -22,8 +18,8 @@
   "noResults": "No results found matching your search term.",
   "aiConfirmationNeeded": "AI Confirmation Needed",
   "changesNeedConfirmation": "{count} changes require confirmation.",
-  "applyChanges": "Apply All Changes",
-  "confirmAllPrompt": "Please confirm all changes to proceed",
+  "applyChanges": "Apply Changes",
+  "applyNChanges": "Apply {count} change(s)",
   "reviewConfirmation": "I have reviewed this change and wish to proceed.",
   "successTitle": "Success!",
   "successDescription": "Batch edit complete. {count} files have been modified.",
@@ -70,5 +66,3 @@
     "zh": "中文"
   }
 }
-
-    
