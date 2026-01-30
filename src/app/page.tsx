@@ -40,7 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { intelligentConfirmationTool } from "@/ai/flows/intelligent-confirmation-tool";
+import { intelligentConfirmationTool, type ConfirmationItem } from "@/ai/flows/intelligent-confirmation-tool";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -96,38 +96,47 @@ export default function Home() {
       }
     });
 
-    const processedResults: MatchResult[] = await Promise.all(
-      allMatches.map(async (match) => {
-        try {
-          const aiResponse = await intelligentConfirmationTool({
-            originalText: match.file.content.substring(
-              match.matchIndex,
-              match.matchIndex + search.length
-            ),
-            searchText: search,
-            replacementText: replace,
-            documentContext: match.originalSnippet,
-          });
+    if (allMatches.length > 0) {
+      try {
+        const itemsToConfirm: ConfirmationItem[] = allMatches.map((match) => ({
+          id: match.id,
+          originalText: match.file.content.substring(
+            match.matchIndex,
+            match.matchIndex + search.length
+          ),
+          searchText: search,
+          replacementText: replace,
+          documentContext: match.originalSnippet,
+        }));
 
+        const aiResponse = await intelligentConfirmationTool({ items: itemsToConfirm });
+        
+        const aiResultsMap = new Map(aiResponse.results.map((r) => [r.id, r]));
+
+        const processedResults: MatchResult[] = allMatches.map((match) => {
+          const aiResult = aiResultsMap.get(match.id);
+          const needsConfirmation = aiResult?.needsConfirmation ?? false;
           return {
             ...match,
-            needsConfirmation: aiResponse.needsConfirmation,
-            reason: aiResponse.reason,
-            confirmed: !aiResponse.needsConfirmation,
+            needsConfirmation: needsConfirmation,
+            reason: aiResult?.reason,
+            confirmed: !needsConfirmation,
           };
-        } catch (error) {
-          console.error("AI confirmation tool failed:", error);
-          return {
-            ...match,
-            needsConfirmation: false,
-            reason: "AI check failed, proceeding without confirmation.",
-            confirmed: true,
-          };
-        }
-      })
-    );
+        });
+        setResults(processedResults);
+      } catch (error) {
+        console.error("AI confirmation tool failed:", error);
+        // Fallback for AI failure: mark all as not needing confirmation
+        const processedResults: MatchResult[] = allMatches.map((match) => ({
+          ...match,
+          needsConfirmation: false,
+          reason: "AI check failed, proceeding without confirmation.",
+          confirmed: true,
+        }));
+        setResults(processedResults);
+      }
+    }
 
-    setResults(processedResults);
     setIsLoading(false);
   };
   

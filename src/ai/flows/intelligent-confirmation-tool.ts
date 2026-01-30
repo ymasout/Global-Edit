@@ -13,23 +13,38 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const IntelligentConfirmationInputSchema = z.object({
-  originalText: z.string().describe('The original text in the document.'),
-  searchText: z.string().describe('The text to be searched for.'),
+const ConfirmationItemSchema = z.object({
+  id: z.string().describe('A unique identifier for this specific match.'),
+  originalText: z.string().describe('The actual text that was matched.'),
+  searchText: z.string().describe('The text that was searched for.'),
   replacementText: z.string().describe('The text to replace the search text with.'),
-  documentContext: z.string().describe('Context from the document to help determine if the replacement is appropriate.'),
+  documentContext: z.string().describe('A snippet of text surrounding the match to provide context.'),
+});
+
+export type ConfirmationItem = z.infer<typeof ConfirmationItemSchema>;
+
+const IntelligentConfirmationInputSchema = z.object({
+    items: z.array(ConfirmationItemSchema)
 });
 
 export type IntelligentConfirmationInput = z.infer<typeof IntelligentConfirmationInputSchema>;
 
-const IntelligentConfirmationOutputSchema = z.object({
+const ConfirmationResultSchema = z.object({
+  id: z.string().describe('The unique identifier for the match this result corresponds to.'),
   needsConfirmation: z.boolean().describe('Whether the replacement needs confirmation from the user.'),
   reason: z.string().optional().describe('The reason why confirmation is needed.'),
+});
+
+const IntelligentConfirmationOutputSchema = z.object({
+    results: z.array(ConfirmationResultSchema)
 });
 
 export type IntelligentConfirmationOutput = z.infer<typeof IntelligentConfirmationOutputSchema>;
 
 export async function intelligentConfirmationTool(input: IntelligentConfirmationInput): Promise<IntelligentConfirmationOutput> {
+  if (!input.items || input.items.length === 0) {
+    return { results: [] };
+  }
   return intelligentConfirmationFlow(input);
 }
 
@@ -37,17 +52,24 @@ const intelligentConfirmationPrompt = ai.definePrompt({
   name: 'intelligentConfirmationPrompt',
   input: {schema: IntelligentConfirmationInputSchema},
   output: {schema: IntelligentConfirmationOutputSchema},
-  prompt: `You are an AI assistant that helps determine if a text replacement in a document is likely to be unintended and require user confirmation.
+  prompt: `You are an AI assistant that helps determine if text replacements in a document are likely to be unintended and require user confirmation.
 
-  Original Text: "{{originalText}}"
-  Search Text: "{{searchText}}"
-  Replacement Text: "{{replacementText}}"
-  Document Context: "{{documentContext}}"
-
-  Consider the original text, the text to be replaced, the replacement text, and the surrounding document context.
+  You will be given a list of potential replacements. For each replacement, consider the original text, the search term, the replacement text, and the surrounding document context.
   Determine if the replacement is likely to be unintended due to semantic meaning, context, or any other reason.
 
-  Respond with a JSON object indicating whether confirmation is needed and, if so, the reason.
+  For each item in the input array, you must provide a corresponding result object in the output array. Maintain the same 'id' for each item.
+
+  Here is the list of items to process:
+  {{#each items}}
+  - Item ID: {{this.id}}
+  - Context: "...{{this.documentContext}}..."
+  - Search Term: "{{this.searchText}}"
+  - Original Matched Text: "{{this.originalText}}"
+  - Replace With: "{{this.replacementText}}"
+  ---
+  {{/each}}
+
+  Respond with a single JSON object with a 'results' key. The value of 'results' should be an array of objects. Each object must contain 'id', 'needsConfirmation', and an optional 'reason'.
 `,
 });
 
