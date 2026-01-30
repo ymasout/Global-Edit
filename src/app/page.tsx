@@ -45,7 +45,7 @@ import { mockFiles } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 const FormSchema = z.object({
-  search: z.string().min(1, "Search term cannot be empty."),
+  search: z.string().min(1, "搜索词不能为空。"),
   replace: z.string(),
 });
 
@@ -112,11 +112,11 @@ export default function Home() {
             confirmed: !aiResponse.needsConfirmation,
           };
         } catch (error) {
-          console.error("AI confirmation tool failed:", error);
+          console.error("AI 确认工具失败:", error);
           return {
             ...match,
             needsConfirmation: false,
-            reason: "AI check failed, proceeding without confirmation.",
+            reason: "AI 检查失败，未经确认直接继续。",
             confirmed: true,
           };
         }
@@ -136,8 +136,8 @@ export default function Home() {
   const handleApplyChanges = () => {
     const modifiedFilesCount = new Set(results.map(r => r.file.id)).size;
     toast({
-        title: "Success!",
-        description: `Batch edit complete. ${modifiedFilesCount} files were modified.`,
+        title: "成功！",
+        description: `批量编辑完成。 ${modifiedFilesCount} 个文件已被修改。`,
         action: <div className="p-2 rounded-full bg-green-500"><Check className="text-white h-4 w-4"/></div>
     });
     setResults([]);
@@ -153,18 +153,18 @@ export default function Home() {
       <div className="w-full max-w-4xl mx-auto">
         <header className="text-center mb-8">
           <h1 className="text-4xl font-bold text-primary tracking-tight">
-            Global Edit
+            全局编辑
           </h1>
           <p className="mt-2 text-lg text-muted-foreground">
-            Batch find and replace in your documents with AI-powered safety checks.
+            使用 AI 驱动的安全检查，批量查找和替换您的文档。
           </p>
         </header>
 
         <Card className="w-full shadow-lg">
           <CardHeader>
-            <CardTitle>Create Batch Edit</CardTitle>
+            <CardTitle>创建批量编辑</CardTitle>
             <CardDescription>
-              Select a folder, specify what to find and replace, and run the operation.
+              选择一个文件夹，指定要查找和替换的内容，然后运行操作。
             </CardDescription>
           </CardHeader>
           <Form {...form}>
@@ -173,8 +173,8 @@ export default function Home() {
                 <div className="p-4 rounded-lg border bg-card- Lflex items-center space-x-3 text-sm text-muted-foreground">
                   <Folder className="h-5 w-5 text-primary" />
                   <span>
-                    Searching in folder:{" "}
-                    <span className="font-medium text-foreground">My Documents</span>
+                    搜索文件夹:{" "}
+                    <span className="font-medium text-foreground">我的文档</span>
                   </span>
                 </div>
 
@@ -186,10 +186,10 @@ export default function Home() {
                       <FormItem>
                         <FormLabel className="flex items-center">
                           <Search className="h-4 w-4 mr-2" />
-                          Find
+                          查找
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., 'team'" {...field} />
+                          <Input placeholder="例如 '团队'" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -202,13 +202,13 @@ export default function Home() {
                       <FormItem>
                         <FormLabel className="flex items-center">
                           <Replace className="h-4 w-4 mr-2" />
-                          Replace with
+                          替换为
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., 'group'" {...field} />
+                          <Input placeholder="例如 '小组'" {...field} />
                         </FormControl>
                          <FormDescription>
-                          Leave empty to delete the search term.
+                          留空以删除搜索词。
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -221,10 +221,10 @@ export default function Home() {
                   {isLoading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Processing...
+                      处理中...
                     </>
                   ) : (
-                    "Start Batch Edit"
+                    "开始批量编辑"
                   )}
                 </Button>
               </CardFooter>
@@ -243,10 +243,10 @@ export default function Home() {
             >
                 <Card className="shadow-lg">
                     <CardHeader>
-                        <CardTitle>Review Changes</CardTitle>
+                        <CardTitle>审查更改</CardTitle>
                         <CardDescription>
-                            {isLoading ? "Analyzing files and checking for unintended changes..." : 
-                            results.length > 0 ? `Found ${results.length} potential changes. Please review and confirm.` : 'No matches found for your search term.'}
+                            {isLoading ? "正在分析文件并检查意外更改..." : 
+                            results.length > 0 ? `找到 ${results.length} 处潜在更改。请审查并确认。` : '未找到与您的搜索词匹配的结果。'}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -274,11 +274,11 @@ export default function Home() {
                         <CardFooter className="flex-col sm:flex-row items-center gap-4">
                             {needsConfirmationCount > 0 && (
                                 <p className="text-sm text-muted-foreground animate-pulse">
-                                    {needsConfirmationCount} changes require confirmation.
+                                    {needsConfirmationCount} 处更改需要确认。
                                 </p>
                             )}
                             <Button onClick={handleApplyChanges} disabled={!allConfirmed} className="w-full sm:w-auto ml-auto">
-                                {allConfirmed ? 'Apply All Changes' : 'Confirm all changes to proceed'}
+                                {allConfirmed ? '应用所有更改' : '请确认所有更改以继续'}
                             </Button>
                         </CardFooter>
                     )}
@@ -318,7 +318,7 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
       {result.needsConfirmation && (
           <Alert variant="destructive" className="rounded-b-none border-x-0 border-t-0">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle>AI Confirmation Required</AlertTitle>
+            <AlertTitle>需要 AI 确认</AlertTitle>
             <AlertDescription>{result.reason}</AlertDescription>
           </Alert>
         )}
@@ -350,7 +350,7 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
               htmlFor={`confirm-${result.id}`}
               className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
-              I have reviewed this change and wish to proceed.
+              我已审查此更改并希望继续。
             </label>
           </div>
         )}
