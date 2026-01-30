@@ -52,24 +52,28 @@ const intelligentConfirmationPrompt = ai.definePrompt({
   name: 'intelligentConfirmationPrompt',
   input: {schema: IntelligentConfirmationInputSchema},
   output: {schema: IntelligentConfirmationOutputSchema},
-  prompt: `You are an AI assistant that helps determine if text replacements in a document are likely to be unintended and require user confirmation.
+  prompt: `You are an AI assistant helping to determine if text replacements are likely to be unintended. Your default assumption is that a replacement is safe unless there's a clear reason to believe otherwise.
 
-  You will be given a list of potential replacements. For each replacement, consider the original text, the search term, the replacement text, and the surrounding document context.
-  Determine if the replacement is likely to be unintended due to semantic meaning, context, or any other reason.
+Set 'needsConfirmation' to 'true' ONLY if a replacement is likely unintended. A replacement is likely unintended if:
+1.  The search term is part of a larger word, and replacing it would break that word (e.g., replacing 'team' in 'steam' or 'teamwork').
+2.  The replacement changes the semantic meaning of the sentence in a way that seems incorrect or nonsensical.
+3.  The context suggests the word has a specific meaning that the replacement doesn't fit (e.g., 'Red team' in cybersecurity vs. a sports team).
 
-  For each item in the input array, you must provide a corresponding result object in the output array. Maintain the same 'id' for each item.
+For all other cases, set 'needsConfirmation' to 'false'. Provide a concise 'reason' if 'needsConfirmation' is true.
 
-  Here is the list of items to process:
-  {{#each items}}
-  - Item ID: {{this.id}}
-  - Context: "...{{this.documentContext}}..."
-  - Search Term: "{{this.searchText}}"
-  - Original Matched Text: "{{this.originalText}}"
-  - Replace With: "{{this.replacementText}}"
-  ---
-  {{/each}}
+For each item in the input array, you must provide a corresponding result object in the output array. Maintain the same 'id'.
 
-  Respond with a single JSON object with a 'results' key. The value of 'results' should be an array of objects. Each object must contain 'id', 'needsConfirmation', and an optional 'reason'.
+Here is the list of items to process:
+{{#each items}}
+- Item ID: {{this.id}}
+- Context: "...{{this.documentContext}}..."
+- Search Term: "{{this.searchText}}"
+- Original Matched Text: "{{this.originalText}}"
+- Replace With: "{{this.replacementText}}"
+---
+{{/each}}
+
+Respond with a single JSON object with a 'results' key, where the value is an array of result objects.
 `,
 });
 
