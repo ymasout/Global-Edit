@@ -47,7 +47,7 @@ const intelligentConfirmationPrompt = ai.definePrompt({
   Consider the original text, the text to be replaced, the replacement text, and the surrounding document context.
   Determine if the replacement is likely to be unintended due to semantic meaning, context, or any other reason.
 
-  Respond with a JSON object indicating whether confirmation is needed and, if so, the reason. The reason must be in Chinese.
+  Respond with a JSON object indicating whether confirmation is needed and, if so, the reason.
 `,
 });
 
