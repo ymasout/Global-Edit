@@ -13,6 +13,7 @@ import {
   Loader2,
   Replace,
   Search,
+  FolderSearch,
 } from "lucide-react";
 
 import type { MatchResult, MockFile } from "@/app/types";
@@ -46,8 +47,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { mockFiles } from "@/lib/data";
-
+import { Separator } from "@/components/ui/separator";
 
 const FormSchema = z.object({
   search: z.string().min(1, "Search term cannot be empty."),
@@ -63,11 +63,9 @@ export default function Home() {
   const { toast } = useToast();
   const { t, language } = useLanguage();
 
+  const [fileHandleMap, setFileHandleMap] = React.useState<Map<string, FileSystemFileHandle>>(new Map());
   const [sessionFiles, setSessionFiles] = React.useState<MockFile[]>([]);
-  
-  React.useEffect(() => {
-    setSessionFiles(mockFiles);
-  }, []);
+  const [selectedDirectoryName, setSelectedDirectoryName] = React.useState<string | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
@@ -76,6 +74,61 @@ export default function Home() {
       replace: "",
     },
   });
+
+  const handleSelectFolder = async () => {
+    try {
+      // @ts-ignore - File System Access API may not be in default TS lib
+      const directoryHandle = await window.showDirectoryPicker();
+      setIsLoading(true);
+      setSearchInitiated(false);
+      setResults([]);
+      setSelectedDirectoryName(directoryHandle.name);
+      
+      const newFileHandleMap = new Map<string, FileSystemFileHandle>();
+      const newSessionFiles: MockFile[] = [];
+      let fileIdCounter = 0;
+
+      for await (const entry of directoryHandle.values()) {
+          if (entry.kind === 'file') {
+              const file = await entry.getFile();
+              // Process only text-based files to avoid corruption
+              if (file.type.startsWith('text/') || ['.md', '.txt', '.json', '.js', '.ts', '.html', '.css'].some(ext => entry.name.endsWith(ext))) {
+                  try {
+                      const content = await file.text();
+                      const fileId = `${Date.now()}-${fileIdCounter++}`;
+      
+                      newSessionFiles.push({
+                          id: fileId,
+                          name: entry.name,
+                          type: 'word', // Simplified type for display
+                          content: content,
+                          folder: directoryHandle.name,
+                      });
+                      newFileHandleMap.set(fileId, entry);
+                  } catch (readErr) {
+                      console.warn(`Could not read file ${entry.name} as text. Skipping.`, readErr);
+                  }
+              }
+          }
+      }
+      
+      setFileHandleMap(newFileHandleMap);
+      setSessionFiles(newSessionFiles);
+      
+    } catch (err: any) {
+        if (err.name !== 'AbortError') {
+            console.error("Error selecting folder:", err);
+            toast({
+              variant: "destructive",
+              title: "Error accessing folder",
+              description: err.message || "Could not read the selected directory. Please check permissions.",
+            });
+        }
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
 
   const getContextSnippet = (content: string, index: number, length: number) => {
     const start = Math.max(0, index - 30);
@@ -122,10 +175,11 @@ export default function Home() {
 
   const handleApplyChanges = async () => {
     const confirmedResults = results.filter(r => r.confirmed);
+    if (confirmedResults.length === 0) return;
+
+    setIsLoading(true);
     const { replace: replaceTerm, search: searchTerm } = form.getValues();
 
-    const filesToUpdate = new Map(sessionFiles.map(f => [f.id, { ...f }]));
-    
     const changesByFile = confirmedResults.reduce((acc, result) => {
       if (!acc[result.file.id]) {
         acc[result.file.id] = [];
@@ -135,16 +189,18 @@ export default function Home() {
     }, {} as Record<string, MatchResult[]>);
 
     let modifiedFilesCount = 0;
-    
-    for (const fileId in changesByFile) {
-        const file = filesToUpdate.get(fileId);
+    const updatedSessionFiles = new Map(sessionFiles.map(f => [f.id, { ...f }]));
 
-        if (!file) continue;
+    for (const fileId in changesByFile) {
+        const fileHandle = fileHandleMap.get(fileId);
+        const originalFile = updatedSessionFiles.get(fileId);
+
+        if (!fileHandle || !originalFile) continue;
 
         const changesForFile = changesByFile[fileId];
         changesForFile.sort((a, b) => b.matchIndex - a.matchIndex);
 
-        let newContent = file.content;
+        let newContent = originalFile.content;
         changesForFile.forEach(change => {
             const actualMatch = newContent.substring(change.matchIndex, change.matchIndex + searchTerm.length);
             newContent =
@@ -153,13 +209,30 @@ export default function Home() {
                 newContent.substring(change.matchIndex + actualMatch.length);
         });
         
-        file.content = newContent;
-        filesToUpdate.set(fileId, file);
-        modifiedFilesCount++;
+        try {
+            // @ts-ignore
+            const writable = await fileHandle.createWritable();
+            await writable.write(newContent);
+            await writable.close();
+
+            originalFile.content = newContent;
+            updatedSessionFiles.set(fileId, originalFile);
+            modifiedFilesCount++;
+
+        } catch (err) {
+            console.error(`Failed to write to file ${originalFile.name}`, err);
+            toast({
+                variant: "destructive",
+                title: `Error saving ${originalFile.name}`,
+                description: "Could not save changes to the file.",
+            });
+        }
     }
+    
+    setIsLoading(false);
 
     if (modifiedFilesCount > 0) {
-      setSessionFiles(Array.from(filesToUpdate.values()));
+      setSessionFiles(Array.from(updatedSessionFiles.values()));
       toast({
         title: t('successTitle'),
         description: t('successDescription', { count: modifiedFilesCount }),
@@ -233,6 +306,20 @@ export default function Home() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleBatchProcess)}>
               <CardContent className="space-y-6">
+                  <div className="space-y-2">
+                      <Button type="button" onClick={handleSelectFolder} variant="outline">
+                          <FolderSearch className="mr-2 h-4 w-4" />
+                          {t('selectFolder')}
+                      </Button>
+                      {selectedDirectoryName && (
+                      <p className="text-sm text-muted-foreground">
+                          {t('selectedFolderLabel')}: <span className="font-medium text-foreground">{selectedDirectoryName}</span>
+                      </p>
+                      )}
+                  </div>
+                
+                <Separator />
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                   <FormField
                     control={form.control}
@@ -320,7 +407,7 @@ export default function Home() {
                   ) : (
                     <Accordion type="multiple" className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 w-full">
                       {Object.values(groupedResults).map((group) => {
-                        const allInFileConfirmed = group.matches.every(m => m.confirmed);
+                        const allInFileConfirmed = group.matches.length > 0 && group.matches.every(m => m.confirmed);
                         const Icon = group.file.type === 'word' ? FileText : FileSpreadsheet;
 
                         return (
@@ -399,17 +486,19 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
   const { t } = useLanguage();
 
   const snippetStart = result.matchIndex - Math.max(0, result.matchIndex - 30);
+  const matchLength = formValues.search.length;
+  
   const highlightedSnippet = (
     <>
       {result.originalSnippet.substring(0, snippetStart)}
       <span className="bg-yellow-200 text-yellow-800 rounded px-1">
-        {result.originalSnippet.substring(snippetStart, snippetStart + formValues.search.length)}
+        {result.originalSnippet.substring(snippetStart, snippetStart + matchLength)}
       </span>
-      {result.originalSnippet.substring(snippetStart + formValues.search.length)}
+      {result.originalSnippet.substring(snippetStart + matchLength)}
     </>
   );
   
-  const matchedText = result.originalSnippet.substring(snippetStart, snippetStart + formValues.search.length)
+  const matchedText = result.originalSnippet.substring(snippetStart, snippetStart + matchLength);
 
   return (
     <div className="p-4 space-y-3">
