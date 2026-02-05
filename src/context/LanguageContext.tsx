@@ -3,7 +3,6 @@
 import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import en from '@/lib/locales/en.json';
 import zh from '@/lib/locales/zh.json';
-import { MockFile } from '@/app/types';
 
 type Language = 'en' | 'zh';
 
@@ -13,7 +12,6 @@ interface LanguageContextType {
   language: Language;
   setLanguage: (language: Language) => void;
   t: (key: string, replacements?: { [key: string]: string | number }) => string;
-  tMockFiles: () => MockFile[];
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -59,12 +57,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return translation;
   }, [language]);
 
-  const tMockFiles = useCallback((): MockFile[] => {
-    return translations[language].mockFiles as MockFile[];
-  }, [language]);
-
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, tMockFiles }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t }}>
       {children}
     </LanguageContext.Provider>
   );
@@ -75,5 +69,7 @@ export const useLanguage = () => {
   if (context === undefined) {
     throw new Error('useLanguage must be used within a LanguageProvider');
   }
-  return { ...context, t: context.t, tMockFiles: context.tMockFiles, language: context.language };
+  return { ...context, t: context.t, language: context.language };
 };
+
+    

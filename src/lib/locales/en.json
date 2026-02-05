@@ -1,10 +1,20 @@
 {
   "title": "Global Edit",
-  "description": "Batch find and replace in your documents.",
-  "createBatchEdit": "Create Batch Edit",
-  "createBatchEditDescription": "Select a folder, specify what to find and replace, and run the operation.",
+  "description": "Batch find and replace across your local files.",
+  "createBatchEdit": "Batch Edit Your Files",
+  "createBatchEditDescription": "Select a local folder to begin. Your files will be modified directly.",
   "folderLabel": "Folder",
-  "selectFolderPlaceholder": "Select a folder to search in",
+  "selectFolderButton": "Select Folder",
+  "selectFolderDescription": "Your browser will ask for permission to access the folder.",
+  "selectedFolderLabel": "Selected",
+  "folderSelectedTitle": "Folder Selected",
+  "folderSelectedDescription": "{name} is ready for processing.",
+  "folderErrorTitle": "Error Selecting Folder",
+  "folderErrorDescription": "Could not access the folder. Please try again and grant permission.",
+  "noFolderSelectedTitle": "No Folder Selected",
+  "noFolderSelectedDescription": "Please select a folder before starting the batch edit.",
+  "fileWriteErrorTitle": "Error writing to {name}",
+  "fileWriteErrorDescription": "Could not save changes to this file. Check file permissions.",
   "findLabel": "Find",
   "findPlaceholder": "e.g., 'team'",
   "replaceLabel": "Replace with",
@@ -22,50 +32,14 @@
   "reviewConfirmation": "Confirm this change",
   "successTitle": "Success!",
   "successDescription": "Batch edit complete. {count} files have been modified.",
-  "aiSuggestion": "AI Suggestion: Manual review recommended",
   "confirmAllInFile": "Confirm all {count} changes in this file",
   "confirmAllInFileShort": "Select all",
   "changesInFile": "{count} changes",
-  "mockFiles": [
-    {
-      "id": "1",
-      "name": "Project Proposal.docx",
-      "type": "word",
-      "folder": "projectAlpha",
-      "content": "This project will be managed by the marketing team. Our team is dedicated to exceeding expectations and working as a cohesive unit. The success of this team is critical."
-    },
-    {
-      "id": "2",
-      "name": "Q3 Budget.xlsx",
-      "type": "excel",
-      "folder": "projectAlpha",
-      "content": "The marketing expenses for the team are currently over budget. The executive team has requested a full review of all team spending for this quarter."
-    },
-    {
-      "id": "3",
-      "name": "Team Roles.docx",
-      "type": "word",
-      "folder": "projectAlpha",
-      "content": "Each team member has a defined role. The 'Blue team' will handle client relations, while the 'Red team' will focus on development. This is an excellent team."
-    },
-    {
-      "id": "4",
-      "name": "Competitor Analysis.xlsx",
-      "type": "excel",
-      "folder": "general",
-      "content": "Our sales team is outperforming the competition. However, the marketing team is facing challenges and needs to regroup. This is not a team effort."
-    },
-    {
-      "id": "5",
-      "name": "Onboarding Manual.docx",
-      "type": "word",
-      "folder": "general",
-      "content": "Welcome to the team! We are excited to have you join our team. The company is structured into several team units."
-    }
-  ],
   "langSwitcher": {
     "label": "Language",
     "en": "English",
     "zh": "中文"
   }
 }
+
+    
