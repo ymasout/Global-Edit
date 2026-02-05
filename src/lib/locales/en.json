@@ -1,20 +1,8 @@
 {
   "title": "Global Edit",
-  "description": "Batch find and replace across your local files.",
+  "description": "Batch find and replace in your documents.",
   "createBatchEdit": "Batch Edit Your Files",
-  "createBatchEditDescription": "Select a local folder to begin. Your files will be modified directly.",
-  "folderLabel": "Folder",
-  "selectFolderButton": "Select Folder",
-  "selectFolderDescription": "Your browser will ask for permission to access the folder.",
-  "selectedFolderLabel": "Selected",
-  "folderSelectedTitle": "Folder Selected",
-  "folderSelectedDescription": "{name} is ready for processing.",
-  "folderErrorTitle": "Error Selecting Folder",
-  "folderErrorDescription": "Could not access the folder. Please try again and grant permission.",
-  "noFolderSelectedTitle": "No Folder Selected",
-  "noFolderSelectedDescription": "Please select a folder before starting the batch edit.",
-  "fileWriteErrorTitle": "Error writing to {name}",
-  "fileWriteErrorDescription": "Could not save changes to this file. Check file permissions.",
+  "createBatchEditDescription": "This is a demonstration using mock files. Your changes will be saved in this session only.",
   "findLabel": "Find",
   "findPlaceholder": "e.g., 'team'",
   "replaceLabel": "Replace with",
@@ -41,5 +29,3 @@
     "zh": "中文"
   }
 }
-
-    

@@ -10,7 +10,6 @@ import {
   ChevronRight,
   FileSpreadsheet,
   FileText,
-  Folder,
   Loader2,
   Replace,
   Search,
@@ -47,7 +46,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Label } from "@/components/ui/label";
+import { mockFiles } from "@/lib/data";
+
 
 const FormSchema = z.object({
   search: z.string().min(1, "Search term cannot be empty."),
@@ -64,8 +64,10 @@ export default function Home() {
   const { t, language } = useLanguage();
 
   const [sessionFiles, setSessionFiles] = React.useState<MockFile[]>([]);
-  const [fileHandleMap, setFileHandleMap] = React.useState<Map<string, FileSystemFileHandle>>(new Map());
-  const [selectedDirectoryName, setSelectedDirectoryName] = React.useState<string | null>(null);
+  
+  React.useEffect(() => {
+    setSessionFiles(mockFiles);
+  }, []);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
@@ -75,62 +77,6 @@ export default function Home() {
     },
   });
 
-  const handleSelectFolder = async () => {
-    try {
-      // @ts-ignore - File System Access API may not be in default TS lib
-      const directoryHandle = await window.showDirectoryPicker();
-      setIsLoading(true);
-      const newFileHandleMap = new Map<string, FileSystemFileHandle>();
-      const newSessionFiles: MockFile[] = [];
-
-      for await (const entry of directoryHandle.values()) {
-        if (entry.kind === 'file') {
-          const file = await entry.getFile();
-          // Basic filter for text-based files to avoid trying to read binaries
-          if (file.type.startsWith('text/') || /\.(json|js|ts|tsx|jsx|md|css|html|txt|xml|yaml|yml)$/i.test(file.name)) {
-            try {
-              const content = await file.text();
-              const fileId = entry.name; // In this simple case, name is unique
-              newSessionFiles.push({
-                id: fileId,
-                name: entry.name,
-                type: 'word', // Simplified type
-                content: content,
-                folder: directoryHandle.name,
-              });
-              newFileHandleMap.set(fileId, entry);
-            } catch (readError) {
-              console.warn(`Could not read file ${entry.name}:`, readError)
-            }
-          }
-        }
-      }
-
-      setSessionFiles(newSessionFiles);
-      setFileHandleMap(newFileHandleMap);
-      setSelectedDirectoryName(directoryHandle.name);
-      setResults([]);
-      setSearchInitiated(false);
-      form.reset({ search: "", replace: "" });
-      toast({
-        title: t('folderSelectedTitle'),
-        description: t('folderSelectedDescription', { name: directoryHandle.name }),
-      });
-    } catch (error) {
-      console.error("Error selecting folder:", error);
-      if ((error as Error).name !== 'AbortError') {
-        toast({
-          variant: "destructive",
-          title: t('folderErrorTitle'),
-          description: t('folderErrorDescription'),
-        });
-      }
-    } finally {
-        setIsLoading(false);
-    }
-  };
-
-
   const getContextSnippet = (content: string, index: number, length: number) => {
     const start = Math.max(0, index - 30);
     const end = Math.min(content.length, index + length + 30);
@@ -138,15 +84,6 @@ export default function Home() {
   };
 
   const handleBatchProcess = async (data: FormValues) => {
-    if (!selectedDirectoryName) {
-      toast({
-        variant: "destructive",
-        title: t('noFolderSelectedTitle'),
-        description: t('noFolderSelectedDescription'),
-      });
-      return;
-    }
-
     setIsLoading(true);
     setSearchInitiated(true);
     setResults([]);
@@ -201,10 +138,8 @@ export default function Home() {
     
     for (const fileId in changesByFile) {
         const file = filesToUpdate.get(fileId);
-        // @ts-ignore
-        const handle = fileHandleMap.get(fileId);
 
-        if (!file || !handle) continue;
+        if (!file) continue;
 
         const changesForFile = changesByFile[fileId];
         changesForFile.sort((a, b) => b.matchIndex - a.matchIndex);
@@ -218,25 +153,9 @@ export default function Home() {
                 newContent.substring(change.matchIndex + actualMatch.length);
         });
         
-        try {
-            // @ts-ignore
-            const writable = await handle.createWritable();
-            await writable.write(newContent);
-            await writable.close();
-            
-            // Update in-memory state as well
-            file.content = newContent;
-            filesToUpdate.set(fileId, file);
-            modifiedFilesCount++;
-
-        } catch (writeError) {
-             console.error(`Failed to save file ${file.name}:`, writeError);
-             toast({
-                variant: "destructive",
-                title: t('fileWriteErrorTitle', { name: file.name }),
-                description: t('fileWriteErrorDescription'),
-             });
-        }
+        file.content = newContent;
+        filesToUpdate.set(fileId, file);
+        modifiedFilesCount++;
     }
 
     if (modifiedFilesCount > 0) {
@@ -314,27 +233,6 @@ export default function Home() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleBatchProcess)}>
               <CardContent className="space-y-6">
-                 <div className="space-y-2">
-                    <Label className="flex items-center">
-                        <Folder className="h-4 w-4 mr-2" />
-                        {t('folderLabel')}
-                    </Label>
-                    <div className="flex items-center gap-4">
-                        <Button type="button" variant="outline" onClick={handleSelectFolder} disabled={isLoading}>
-                            <Folder className="h-4 w-4 mr-2" />
-                            {t('selectFolderButton')}
-                        </Button>
-                        {selectedDirectoryName && (
-                            <p className="text-sm text-muted-foreground">
-                                {t('selectedFolderLabel')}: <span className="font-medium text-foreground">{selectedDirectoryName}</span>
-                            </p>
-                        )}
-                    </div>
-                     <FormDescription>
-                        {t('selectFolderDescription')}
-                    </FormDescription>
-                </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                   <FormField
                     control={form.control}
@@ -374,7 +272,7 @@ export default function Home() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isLoading || !selectedDirectoryName} className="w-full md:w-auto ml-auto">
+                <Button type="submit" disabled={isLoading || sessionFiles.length === 0} className="w-full md:w-auto ml-auto">
                   {isLoading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -500,25 +398,18 @@ export default function Home() {
 function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResult; formValues: FormValues; onConfirmChange: (id: string, checked: boolean) => void; }) {
   const { t } = useLanguage();
 
-  const snippetStart = Math.max(0, result.matchIndex - 30);
-  const matchPositionInSnippet = result.matchIndex - snippetStart;
-
-  const partBefore = result.originalSnippet.substring(0, matchPositionInSnippet);
-  const matchedText = result.originalSnippet.substring(
-    matchPositionInSnippet,
-    matchPositionInSnippet + formValues.search.length
-  );
-  const partAfter = result.originalSnippet.substring(matchPositionInSnippet + formValues.search.length);
-
+  const snippetStart = result.matchIndex - Math.max(0, result.matchIndex - 30);
   const highlightedSnippet = (
     <>
-      {partBefore}
+      {result.originalSnippet.substring(0, snippetStart)}
       <span className="bg-yellow-200 text-yellow-800 rounded px-1">
-        {matchedText}
+        {result.originalSnippet.substring(snippetStart, snippetStart + formValues.search.length)}
       </span>
-      {partAfter}
+      {result.originalSnippet.substring(snippetStart + formValues.search.length)}
     </>
   );
+  
+  const matchedText = result.originalSnippet.substring(snippetStart, snippetStart + formValues.search.length)
 
   return (
     <div className="p-4 space-y-3">
@@ -548,5 +439,3 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
     </div>
   );
 }
-
-    
