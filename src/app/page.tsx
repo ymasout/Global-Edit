@@ -70,25 +70,30 @@ export default function Home() {
   const { toast } = useToast();
   const { t, tMockFiles, language } = useLanguage();
   
-  const mockFiles = tMockFiles();
-  const folders = [...new Set(mockFiles.map(f => f.folder))];
+  // Use state to manage file data throughout the session
+  const [sessionFiles, setSessionFiles] = React.useState<MockFile[]>([]);
+
+  React.useEffect(() => {
+    setSessionFiles(tMockFiles());
+  }, [language, tMockFiles]);
+
+  const folders = [...new Set(sessionFiles.map(f => f.folder))];
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       search: "",
       replace: "",
-      folder: folders.length > 0 ? folders[0] : "",
+      folder: "",
     },
   });
 
   React.useEffect(() => {
-    const currentMockFiles = tMockFiles();
-    const currentFolders = [...new Set(currentMockFiles.map(f => f.folder))];
-    if (currentFolders.length > 0) {
+    const currentFolders = [...new Set(sessionFiles.map(f => f.folder))];
+    if (currentFolders.length > 0 && !form.getValues().folder) {
       form.setValue('folder', currentFolders[0]);
     }
-  }, [language, tMockFiles, form]);
+  }, [sessionFiles, form]);
 
 
   const getContextSnippet = (content: string, index: number, length: number) => {
@@ -105,18 +110,22 @@ export default function Home() {
     const { search, folder } = data;
     const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     
-    const filesToSearch = mockFiles.filter((file) => file.folder === folder);
+    const filesToSearch = sessionFiles.filter((file) => file.folder === folder);
 
     const allResults: MatchResult[] = [];
 
     filesToSearch.forEach((file) => {
       let match;
       while ((match = searchRegex.exec(file.content)) !== null) {
+        // Avoid infinite loops with zero-width matches
+        if (match.index === searchRegex.lastIndex) {
+            searchRegex.lastIndex++;
+        }
         allResults.push({
           id: `${file.id}-${match.index}`,
           file,
           matchIndex: match.index,
-          originalSnippet: getContextSnippet(file.content, match.index, search.length),
+          originalSnippet: getContextSnippet(file.content, match.index, match[0].length),
           confirmed: false,
         });
       }
@@ -133,15 +142,64 @@ export default function Home() {
   };
   
   const handleApplyChanges = () => {
-    const modifiedFilesCount = new Set(results.filter(r => r.confirmed).map(r => r.file.id)).size;
-    toast({
-        title: t('successTitle'),
-        description: t('successDescription', { count: modifiedFilesCount }),
-        action: <div className="p-2 rounded-full bg-green-500"><Check className="text-white h-4 w-4"/></div>
-    });
+    const confirmedResults = results.filter(r => r.confirmed);
+    const { replace: replaceTerm, search: searchTerm } = form.getValues();
+
+    // Create a mutable copy of session files to update
+    const filesToUpdate = new Map(sessionFiles.map(f => [f.id, {...f}]));
+
+    // Group confirmed changes by file ID
+    const changesByFile = confirmedResults.reduce((acc, result) => {
+        if (!acc[result.file.id]) {
+            acc[result.file.id] = [];
+        }
+        acc[result.file.id].push(result);
+        return acc;
+    }, {} as Record<string, MatchResult[]>);
+
+    // For each file with changes...
+    for (const fileId in changesByFile) {
+        const file = filesToUpdate.get(fileId);
+        if (!file) continue;
+
+        const changesForFile = changesByFile[fileId];
+        // Sort changes by index descending to avoid shifting indices
+        changesForFile.sort((a, b) => b.matchIndex - a.matchIndex);
+
+        let newContent = file.content;
+        changesForFile.forEach(change => {
+            // The actual matched text's length matters, not just the search term's length, 
+            // especially with case-insensitive search.
+            const actualMatch = newContent.substring(change.matchIndex, change.matchIndex + searchTerm.length);
+
+            newContent = 
+                newContent.substring(0, change.matchIndex) + 
+                replaceTerm + 
+                newContent.substring(change.matchIndex + actualMatch.length);
+        });
+
+        file.content = newContent;
+        filesToUpdate.set(fileId, file);
+    }
+
+    const modifiedFilesCount = Object.keys(changesByFile).length;
+    
+    if (modifiedFilesCount > 0) {
+        setSessionFiles(Array.from(filesToUpdate.values()));
+        toast({
+            title: t('successTitle'),
+            description: t('successDescription', { count: modifiedFilesCount }),
+            action: <div className="p-2 rounded-full bg-green-500"><Check className="text-white h-4 w-4"/></div>
+        });
+    }
+    
     setResults([]);
     setSearchInitiated(false);
-    form.reset();
+    form.reset({
+        search: "",
+        replace: "",
+        folder: form.getValues().folder,
+    });
   }
 
   const handleToggleAllConfirmations = (checked: boolean) => {
@@ -399,13 +457,12 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
   const snippetStart = Math.max(0, result.matchIndex - 30);
   const matchPositionInSnippet = result.matchIndex - snippetStart;
 
+  const partBefore = result.originalSnippet.substring(0, matchPositionInSnippet);
   // The matched text might have different casing than the search term
   const matchedText = result.originalSnippet.substring(
     matchPositionInSnippet,
     matchPositionInSnippet + formValues.search.length
   );
-
-  const partBefore = result.originalSnippet.substring(0, matchPositionInSnippet);
   const partAfter = result.originalSnippet.substring(matchPositionInSnippet + formValues.search.length);
 
   const highlightedSnippet = (
@@ -425,7 +482,7 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
         </div>
 
         <div className="flex items-center text-sm">
-            <span className="bg-red-100 text-red-800 px-2 py-1 rounded-l-md line-through">{formValues.search}</span>
+            <span className="bg-red-100 text-red-800 px-2 py-1 rounded-l-md line-through">{matchedText}</span>
             <ChevronRight className="h-5 w-5 bg-muted text-muted-foreground"/>
             <span className="bg-green-100 text-green-800 px-2 py-1 rounded-r-md">{formValues.replace || '""'}</span>
         </div>
