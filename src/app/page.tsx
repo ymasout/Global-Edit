@@ -394,17 +394,28 @@ export default function Home() {
 }
 
 function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResult; formValues: FormValues; onConfirmChange: (id: string, checked: boolean) => void; }) {
-  const highlightRegex = new RegExp(`(${formValues.search})`, 'gi');
   const { t } = useLanguage();
 
-  const highlightedSnippet = result.originalSnippet.split(highlightRegex).map((part, index) => 
-    highlightRegex.test(part) ? (
-      <span key={index} className="bg-yellow-200 text-yellow-800 rounded px-1">
-        {part}
+  const snippetStart = Math.max(0, result.matchIndex - 30);
+  const matchPositionInSnippet = result.matchIndex - snippetStart;
+
+  // The matched text might have different casing than the search term
+  const matchedText = result.originalSnippet.substring(
+    matchPositionInSnippet,
+    matchPositionInSnippet + formValues.search.length
+  );
+
+  const partBefore = result.originalSnippet.substring(0, matchPositionInSnippet);
+  const partAfter = result.originalSnippet.substring(matchPositionInSnippet + formValues.search.length);
+
+  const highlightedSnippet = (
+    <>
+      {partBefore}
+      <span className="bg-yellow-200 text-yellow-800 rounded px-1">
+        {matchedText}
       </span>
-    ) : (
-      part
-    )
+      {partAfter}
+    </>
   );
 
   return (
