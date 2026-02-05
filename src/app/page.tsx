@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertCircle,
   Check,
   ChevronRight,
   FileSpreadsheet,
@@ -15,7 +14,6 @@ import {
   Loader2,
   Replace,
   Search,
-  X,
 } from "lucide-react";
 
 import type { MatchResult, MockFile } from "@/app/types";
@@ -50,6 +48,12 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 const FormSchema = z.object({
   folder: z.string({ required_error: "Please select a folder." }),
@@ -312,17 +316,48 @@ export default function Home() {
                                 ))}
                             </div>
                         ) : (
-                            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                                {Object.values(groupedResults).map((group) => (
-                                    <FileResultGroup
-                                        key={group.file.id}
-                                        group={group}
-                                        formValues={form.getValues()}
-                                        onConfirmChange={handleConfirmationChange}
-                                        onToggleFileConfirmations={handleToggleFileConfirmations}
-                                    />
-                                ))}
-                            </div>
+                          <Accordion type="multiple" className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 w-full">
+                            {Object.values(groupedResults).map((group) => {
+                                const allInFileConfirmed = group.matches.every(m => m.confirmed);
+                                const Icon = group.file.type === 'word' ? FileText : FileSpreadsheet;
+
+                                return (
+                                    <AccordionItem value={group.file.id} key={group.file.id} className="border rounded-lg overflow-hidden bg-card">
+                                      <AccordionTrigger className="w-full p-4 bg-muted/50 hover:no-underline data-[state=open]:border-b">
+                                          <div className="flex items-center gap-3 flex-1 text-left">
+                                              <Icon className="h-6 w-6 text-primary" />
+                                              <span className="font-semibold text-foreground">{group.file.name}</span>
+                                              <span className="text-sm text-muted-foreground">({t('changesInFile', { count: group.matches.length })})</span>
+                                          </div>
+                                          <div className="flex items-center space-x-2" onClick={(e) => { e.stopPropagation(); }}>
+                                              <Checkbox
+                                                  id={`confirm-file-${group.file.id}`}
+                                                  checked={allInFileConfirmed}
+                                                  onCheckedChange={(checked) => handleToggleFileConfirmations(group.file.id, checked as boolean)}
+                                                  aria-label={t('confirmAllInFile', { count: group.matches.length })}
+                                              />
+                                              <label htmlFor={`confirm-file-${group.file.id}`} className="text-sm text-muted-foreground cursor-pointer">
+                                                  {t('confirmAllInFileShort')}
+                                              </label>
+                                          </div>
+                                      </AccordionTrigger>
+                                      <AccordionContent className="p-0">
+                                          <div className="flex flex-col">
+                                              {group.matches.map((result, index) => (
+                                                  <div key={result.id} className={cn(index > 0 && "border-t")}>
+                                                    <ResultItem
+                                                        result={result}
+                                                        formValues={form.getValues()}
+                                                        onConfirmChange={handleConfirmationChange}
+                                                    />
+                                                  </div>
+                                              ))}
+                                          </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                );
+                            })}
+                          </Accordion>
                         )}
                     </CardContent>
                     {!isLoading && results.length > 0 && (
@@ -354,59 +389,6 @@ export default function Home() {
       </div>
     </main>
   );
-}
-
-function FileResultGroup({
-  group,
-  formValues,
-  onConfirmChange,
-  onToggleFileConfirmations,
-}: {
-  group: { file: MockFile; matches: MatchResult[] };
-  formValues: FormValues;
-  onConfirmChange: (id: string, checked: boolean) => void;
-  onToggleFileConfirmations: (fileId: string, checked: boolean) => void;
-}) {
-    const { t } = useLanguage();
-    const Icon = group.file.type === 'word' ? FileText : FileSpreadsheet;
-
-    const allInFileConfirmed = group.matches.every(m => m.confirmed);
-
-    return (
-        <Card className="overflow-hidden">
-            <CardHeader className="flex flex-row items-center space-y-0 p-4 bg-muted/50 border-b">
-                <div className="flex items-center gap-3 flex-1">
-                    <Icon className="h-6 w-6 text-primary" />
-                    <span className="font-semibold text-foreground">{group.file.name}</span>
-                    <span className="text-sm text-muted-foreground">({t('changesInFile', { count: group.matches.length })})</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                    <Checkbox
-                        id={`confirm-file-${group.file.id}`}
-                        checked={allInFileConfirmed}
-                        onCheckedChange={(checked) => onToggleFileConfirmations(group.file.id, checked as boolean)}
-                        aria-label={t('confirmAllInFile', { count: group.matches.length })}
-                    />
-                    <label htmlFor={`confirm-file-${group.file.id}`} className="text-sm text-muted-foreground cursor-pointer">
-                        {t('confirmAllInFileShort')}
-                    </label>
-                </div>
-            </CardHeader>
-            <CardContent className="p-0">
-                <div className="flex flex-col">
-                    {group.matches.map((result, index) => (
-                        <div key={result.id} className={cn(index > 0 && "border-t")}>
-                          <ResultItem
-                              result={result}
-                              formValues={formValues}
-                              onConfirmChange={onConfirmChange}
-                          />
-                        </div>
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
-    );
 }
 
 function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResult; formValues: FormValues; onConfirmChange: (id: string, checked: boolean) => void; }) {
