@@ -323,24 +323,26 @@ export default function Home() {
 
                                 return (
                                     <AccordionItem value={group.file.id} key={group.file.id} className="border rounded-lg overflow-hidden bg-card">
-                                      <AccordionTrigger className="w-full p-4 bg-muted/50 hover:no-underline data-[state=open]:border-b">
-                                          <div className="flex items-center gap-3 flex-1 text-left">
-                                              <Icon className="h-6 w-6 text-primary" />
-                                              <span className="font-semibold text-foreground">{group.file.name}</span>
-                                              <span className="text-sm text-muted-foreground">({t('changesInFile', { count: group.matches.length })})</span>
-                                          </div>
-                                          <div className="flex items-center space-x-2" onClick={(e) => { e.stopPropagation(); }}>
-                                              <Checkbox
-                                                  id={`confirm-file-${group.file.id}`}
-                                                  checked={allInFileConfirmed}
-                                                  onCheckedChange={(checked) => handleToggleFileConfirmations(group.file.id, checked as boolean)}
-                                                  aria-label={t('confirmAllInFile', { count: group.matches.length })}
-                                              />
-                                              <label htmlFor={`confirm-file-${group.file.id}`} className="text-sm text-muted-foreground cursor-pointer">
-                                                  {t('confirmAllInFileShort')}
-                                              </label>
-                                          </div>
-                                      </AccordionTrigger>
+                                      <div className="flex items-center p-4 bg-muted/50 border-b">
+                                        <AccordionTrigger className="p-0 flex-1 hover:no-underline">
+                                            <div className="flex items-center gap-3 text-left">
+                                                <Icon className="h-6 w-6 text-primary" />
+                                                <span className="font-semibold text-foreground">{group.file.name}</span>
+                                                <span className="text-sm text-muted-foreground">({t('changesInFile', { count: group.matches.length })})</span>
+                                            </div>
+                                        </AccordionTrigger>
+                                        <div className="flex items-center space-x-2 pl-4">
+                                            <Checkbox
+                                                id={`confirm-file-${group.file.id}`}
+                                                checked={allInFileConfirmed}
+                                                onCheckedChange={(checked) => handleToggleFileConfirmations(group.file.id, checked as boolean)}
+                                                aria-label={t('confirmAllInFile', { count: group.matches.length })}
+                                            />
+                                            <label htmlFor={`confirm-file-${group.file.id}`} className="text-sm text-muted-foreground cursor-pointer">
+                                                {t('confirmAllInFileShort')}
+                                            </label>
+                                        </div>
+                                      </div>
                                       <AccordionContent className="p-0">
                                           <div className="flex flex-col">
                                               {group.matches.map((result, index) => (
