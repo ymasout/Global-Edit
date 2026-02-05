@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 
-import type { MatchResult } from "@/app/types";
+import type { MatchResult, MockFile } from "@/app/types";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -113,8 +113,6 @@ export default function Home() {
           file,
           matchIndex: match.index,
           originalSnippet: getContextSnippet(file.content, match.index, search.length),
-          needsConfirmation: true, 
-          reason: undefined,
           confirmed: false,
         });
       }
@@ -147,6 +145,26 @@ export default function Home() {
       prevResults.map(r => ({ ...r, confirmed: checked }))
     );
   };
+
+  const handleToggleFileConfirmations = (fileId: string, checked: boolean) => {
+    setResults(prevResults =>
+        prevResults.map(r => (r.file.id === fileId ? { ...r, confirmed: checked } : r))
+    );
+  };
+
+  const groupedResults = React.useMemo(() => {
+    return results.reduce((acc, result) => {
+        const fileId = result.file.id;
+        if (!acc[fileId]) {
+            acc[fileId] = {
+                file: result.file,
+                matches: [],
+            };
+        }
+        acc[fileId].matches.push(result);
+        return acc;
+    }, {} as Record<string, { file: MockFile; matches: MatchResult[] }>);
+  }, [results]);
 
   const confirmedCount = results.filter(r => r.confirmed).length;
   const allChangesSelected = results.length > 0 && results.every(r => r.confirmed);
@@ -294,9 +312,15 @@ export default function Home() {
                                 ))}
                             </div>
                         ) : (
-                            <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-2">
-                                {results.map((result) => (
-                                    <ResultItem key={result.id} result={result} formValues={form.getValues()} onConfirmChange={handleConfirmationChange} />
+                            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+                                {Object.values(groupedResults).map((group) => (
+                                    <FileResultGroup
+                                        key={group.file.id}
+                                        group={group}
+                                        formValues={form.getValues()}
+                                        onConfirmChange={handleConfirmationChange}
+                                        onToggleFileConfirmations={handleToggleFileConfirmations}
+                                    />
                                 ))}
                             </div>
                         )}
@@ -332,9 +356,60 @@ export default function Home() {
   );
 }
 
+function FileResultGroup({
+  group,
+  formValues,
+  onConfirmChange,
+  onToggleFileConfirmations,
+}: {
+  group: { file: MockFile; matches: MatchResult[] };
+  formValues: FormValues;
+  onConfirmChange: (id: string, checked: boolean) => void;
+  onToggleFileConfirmations: (fileId: string, checked: boolean) => void;
+}) {
+    const { t } = useLanguage();
+    const Icon = group.file.type === 'word' ? FileText : FileSpreadsheet;
+
+    const allInFileConfirmed = group.matches.every(m => m.confirmed);
+
+    return (
+        <Card className="overflow-hidden">
+            <CardHeader className="flex flex-row items-center space-y-0 p-4 bg-muted/50 border-b">
+                <div className="flex items-center gap-3 flex-1">
+                    <Icon className="h-6 w-6 text-primary" />
+                    <span className="font-semibold text-foreground">{group.file.name}</span>
+                    <span className="text-sm text-muted-foreground">({t('changesInFile', { count: group.matches.length })})</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Checkbox
+                        id={`confirm-file-${group.file.id}`}
+                        checked={allInFileConfirmed}
+                        onCheckedChange={(checked) => onToggleFileConfirmations(group.file.id, checked as boolean)}
+                        aria-label={t('confirmAllInFile', { count: group.matches.length })}
+                    />
+                    <label htmlFor={`confirm-file-${group.file.id}`} className="text-sm text-muted-foreground cursor-pointer">
+                        {t('confirmAllInFileShort')}
+                    </label>
+                </div>
+            </CardHeader>
+            <CardContent className="p-0">
+                <div className="flex flex-col">
+                    {group.matches.map((result, index) => (
+                        <div key={result.id} className={cn(index > 0 && "border-t")}>
+                          <ResultItem
+                              result={result}
+                              formValues={formValues}
+                              onConfirmChange={onConfirmChange}
+                          />
+                        </div>
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
 
 function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResult; formValues: FormValues; onConfirmChange: (id: string, checked: boolean) => void; }) {
-  const Icon = result.file.type === 'word' ? FileText : FileSpreadsheet;
   const highlightRegex = new RegExp(`(${formValues.search})`, 'gi');
   const { t } = useLanguage();
 
@@ -349,20 +424,7 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
   );
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.3 }}
-      className="border rounded-lg overflow-hidden"
-    >
-      <div className="p-4 space-y-3">
-        <div className="flex items-center space-x-3">
-          <Icon className="h-6 w-6 text-primary flex-shrink-0" />
-          <span className="font-medium text-foreground truncate">{result.file.name}</span>
-        </div>
-        
+    <div className="p-4 space-y-3">
         <div className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-md font-mono leading-relaxed">
           ...{highlightedSnippet}...
         </div>
@@ -387,6 +449,5 @@ function ResultItem({ result, formValues, onConfirmChange }: { result: MatchResu
           </label>
         </div>
       </div>
-    </motion.div>
   );
 }

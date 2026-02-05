@@ -19,9 +19,13 @@
   "confirmAllChanges": "确认全部 {count} 项变更",
   "applyChanges": "应用变更",
   "applyNChanges": "应用 {count} 项变更",
-  "reviewConfirmation": "我已审查此变更并希望继续。",
+  "reviewConfirmation": "确认此变更",
   "successTitle": "成功！",
   "successDescription": "批量编辑完成。{count} 个文件已被修改。",
+  "aiSuggestion": "AI建议：推荐手动审查",
+  "confirmAllInFile": "确认该文件中的全部 {count} 项变更",
+  "confirmAllInFileShort": "全选",
+  "changesInFile": "{count} 项变更",
   "mockFiles": [
     {
       "id": "1",

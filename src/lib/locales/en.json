@@ -19,9 +19,13 @@
   "confirmAllChanges": "Confirm all {count} changes",
   "applyChanges": "Apply Changes",
   "applyNChanges": "Apply {count} change(s)",
-  "reviewConfirmation": "I have reviewed this change and wish to proceed.",
+  "reviewConfirmation": "Confirm this change",
   "successTitle": "Success!",
   "successDescription": "Batch edit complete. {count} files have been modified.",
+  "aiSuggestion": "AI Suggestion: Manual review recommended",
+  "confirmAllInFile": "Confirm all {count} changes in this file",
+  "confirmAllInFileShort": "Select all",
+  "changesInFile": "{count} changes",
   "mockFiles": [
     {
       "id": "1",

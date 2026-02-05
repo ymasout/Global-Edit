@@ -11,9 +11,6 @@ export type MatchResult = {
   file: MockFile;
   matchIndex: number;
   originalSnippet: string;
-  needsConfirmation: boolean;
-  reason?: string;
   confirmed: boolean;
+  reason?: string;
 };
-
-    
